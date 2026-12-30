@@ -1,0 +1,910 @@
+<!doctype html>
+<!-- Image to 3D Studio — Created by Arpit (https://github.com/arpitdev99) -->
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="theme-color" content="#0b0d12" />
+  <meta name="author" content="Arpit" />
+  <link rel="author" href="https://github.com/arpitdev99" />
+  <title>Image to 3D Studio — Browser 3D Asset Generator</title>
+  <meta name="description" content="Turn any single photo into a textured, production-ready 3D model directly in your browser using Google Colab or a local GPU. Created by Arpit (github.com/arpitdev99)." />
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg?v=22" />
+  <link rel="stylesheet" href="./styles.css?v=22" />
+  <link rel="modulepreload" href="./app.js?v=22" />
+  <!-- On-demand import map: 3D viewer engine loads only when a model is opened -->
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div class="st-shell">
+    <!-- Top Header -->
+    <header class="st-head">
+      <div class="st-brand">
+        <span class="st-logo" aria-hidden="true">3D</span>
+        <h1>Image to 3D Studio</h1>
+        <a class="st-author-link" href="https://github.com/arpitdev99" target="_blank" rel="noopener noreferrer" title="Created by Arpit — View GitHub Profile">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true">
+            <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.55 0-.27-.01-1.17-.02-2.13-3.2.69-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.03 1.76 2.69 1.25 3.35.96.1-.74.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.62 1.58.23 2.75.11 3.04.74.81 1.18 1.83 1.18 3.09 0 4.41-2.69 5.38-5.25 5.67.41.36.78 1.06.78 2.14 0 1.55-.01 2.79-.01 3.17 0 .31.21.67.8.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/>
+          </svg>
+          <span>by Arpit</span>
+        </a>
+      </div>
+      <div class="st-top-right">
+        <button type="button" class="st-gpu" id="btn-gpu-status" title="Configure Colab GPU or Local GPU backend">
+          <span class="st-dot" id="gpu-dot" aria-hidden="true"></span>
+          <span id="gpu-badge-text">No GPU Connected · Setup</span>
+        </button>
+        <button type="button" class="st-hdr-btn acc" id="btn-connect-agent" popovertarget="agent-popover" aria-controls="agent-popover" title="Connect AI agents or scripts via REST API">
+          <svg class="st-agent-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="4" y="8" width="16" height="11" rx="4"></rect>
+            <path d="M12 8V4"></path>
+            <circle cx="12" cy="3" r="1.2" fill="currentColor" stroke="none"></circle>
+            <circle cx="9.25" cy="13.5" r="1.25" fill="currentColor" stroke="none"></circle>
+            <circle cx="14.75" cy="13.5" r="1.25" fill="currentColor" stroke="none"></circle>
+            <path d="M2 13.5h2M20 13.5h2"></path>
+          </svg>
+          <span>Connect Agent</span>
+          <span class="st-caret" aria-hidden="true">▾</span>
+        </button>
+        <button type="button" class="st-hdr-btn icon-only" id="btn-settings" title="GPU &amp; Settings" aria-label="GPU &amp; Settings">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.02 1.41 1.09H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main 2-Column Studio Workspace -->
+    <main class="st-main">
+      <!-- Left Controls Column -->
+      <section class="st-panel st-left-col" aria-label="Generation Controls">
+        <!-- Simple View -->
+        <div id="simple-controls" class="st-stack">
+          <div class="st-lbl-row">
+            <label class="st-sec-lbl" for="image-file-input" style="margin:0">Your Image</label>
+            <button type="button" class="st-link-btn" id="btn-toggle-img-url" aria-expanded="false" aria-controls="img-url-row">Or paste URL</button>
+          </div>
+          <div class="st-url-row" id="img-url-row" hidden>
+            <input type="url" id="in-image-url" class="st-ca-inp st-inp-sm" placeholder="https://example.com/photo.png" />
+            <button type="button" class="st-mini-btn st-ca-connect-btn" id="btn-use-img-url">Use URL</button>
+          </div>
+          <div class="st-upload" id="upload-dropzone" tabindex="0" role="button" aria-label="Upload an image or drag and drop">
+            <input type="file" id="image-file-input" accept="image/png,image/jpeg,image/webp,image/avif,image/heic,image/bmp" multiple hidden />
+            <div class="st-upload-empty" id="upload-empty">
+              <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="17 8 12 3 7 8"></polyline>
+                <line x1="12" y1="3" x2="12" y2="15"></line>
+              </svg>
+              <strong>Drop 1–16 images, click, or paste</strong>
+              <span>PNG, JPG, WebP, AVIF · batch auto-detected</span>
+            </div>
+            <div class="st-upload-preview" id="upload-preview-wrap" hidden>
+              <img id="upload-preview-img" alt="Selected input image" width="320" height="190" />
+              <div class="st-upload-meta">
+                <span id="upload-filename">photo.png</span>
+                <div class="st-upload-btns">
+                  <button type="button" class="st-mini-btn" id="btn-compare-preprocess" hidden title="Toggle original vs delighted preview">After</button>
+                  <button type="button" class="st-mini-btn" id="btn-undo-preprocess" hidden title="Revert to original image">Undo</button>
+                  <button type="button" class="st-mini-btn" id="btn-preprocess" title="Zero-GPU photo delighting preview">Preprocess</button>
+                  <button type="button" class="st-mini-btn" id="btn-clear-image" aria-label="Remove image">Remove</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="st-lbl-row">
+            <label class="st-sec-lbl" for="in-preset" style="margin:0">Workflow Preset</label>
+            <span class="st-mod-chip" id="preset-modified-chip" hidden>Modified</span>
+          </div>
+          <select id="in-preset" class="st-select st-select-full" aria-label="Workflow preset">
+            <option value="">Custom (manual settings)</option>
+            <option value="game_prop">Game Prop (PBR)</option>
+            <option value="character_mixamo">Character (Mixamo Ready)</option>
+            <option value="hero_product">Hero Product / AR</option>
+            <option value="game_quad_ready">Quad Retopo (Blender / Maya)</option>
+            <option value="print_sharp">3D Print (Ultra-Sharp)</option>
+            <option value="print_mit_only">3D Print (MIT-Only)</option>
+            <option value="fast_draft">Fast Draft (Low VRAM)</option>
+          </select>
+
+          <div class="st-sec-lbl">Model</div>
+          <fieldset class="st-model-cards" id="model-fieldset">
+            <legend class="sr-only">Model</legend>
+            <label class="st-model-card" data-model-card="trellis2" title="General props, characters, games, web 3D, AR">
+              <input type="radio" name="model" value="trellis2" checked />
+              <span class="st-m-top"><strong>TRELLIS.2</strong><i class="st-m-tag" data-mtag="trellis2">12G</i></span>
+              <span>Game · PBR</span>
+            </label>
+            <label class="st-model-card" data-model-card="pixal3d" title="Exact 1:1 logo/pattern fidelity, hero props, AR">
+              <input type="radio" name="model" value="pixal3d" />
+              <span class="st-m-top"><strong>Pixal3D</strong><i class="st-m-tag" data-mtag="pixal3d">12G↓</i></span>
+              <span>Pixel-aligned</span>
+            </label>
+            <label class="st-model-card" data-model-card="triposplat" title="Fast low-VRAM textured Gaussian Splat concepts">
+              <input type="radio" name="model" value="triposplat" />
+              <span class="st-m-top"><strong>TripoSplat</strong><i class="st-m-tag" data-mtag="triposplat">8G↓</i></span>
+              <span>Fast splat</span>
+            </label>
+            <label class="st-model-card" data-model-card="direct3d_v3" title="Sharp watertight SDF for 3D printing &amp; CAD">
+              <input type="radio" name="model" value="direct3d_v3" />
+              <span class="st-m-top"><strong>Direct3D</strong><i class="st-m-tag" data-mtag="direct3d_v3">12G↓</i></span>
+              <span>Sharp SDF</span>
+            </label>
+            <label class="st-model-card" data-model-card="triposg" title="MIT-only solid sculpt geometry with no DINOv3">
+              <input type="radio" name="model" value="triposg" />
+              <span class="st-m-top"><strong>TripoSG</strong><i class="st-m-tag" data-mtag="triposg">10G↓</i></span>
+              <span>Solid sculpt</span>
+            </label>
+            <label class="st-model-card" data-model-card="triposr" title="Quick silhouette checks &amp; blockouts">
+              <input type="radio" name="model" value="triposr" />
+              <span class="st-m-top"><strong>TripoSR</strong><i class="st-m-tag" data-mtag="triposr">6G↓</i></span>
+              <span>Quick ~3s</span>
+            </label>
+          </fieldset>
+
+          <div class="st-sec-lbl">Quality</div>
+          <fieldset class="st-pills st-pills-4" id="quality-fieldset">
+            <legend class="sr-only">Quality</legend>
+            <label><input type="radio" name="quality" value="Fast" /><span>Fast</span></label>
+            <label><input type="radio" name="quality" value="Balanced" checked /><span>Balanced</span></label>
+            <label><input type="radio" name="quality" value="High" /><span>High</span></label>
+            <label><input type="radio" name="quality" value="Ultra" /><span>Ultra</span></label>
+          </fieldset>
+
+          <div class="st-sec-lbl">Save As</div>
+          <fieldset class="st-chips" id="quick-formats-fieldset">
+            <legend class="sr-only">Save As</legend>
+            <label><input type="checkbox" name="qfmt" value="glb" checked /><span>.GLB</span></label>
+            <label><input type="checkbox" name="qfmt" value="mixamo_zip" checked /><span>Mixamo</span></label>
+            <label><input type="checkbox" name="qfmt" value="stl" /><span>.STL</span></label>
+            <label id="qfmt-usdz-lbl"><input type="checkbox" name="qfmt" value="usdz" /><span>.USDZ</span></label>
+          </fieldset>
+
+          <button type="button" class="st-adv-btn" id="btn-adv-open">Advanced Settings</button>
+        </div>
+
+        <!-- In-Place Advanced Settings View -->
+        <div id="adv-panel" class="st-adv-inline" hidden>
+          <div class="st-adv-header-row">
+            <button type="button" class="st-adv-back" id="btn-adv-back">← Back</button>
+            <h2 class="st-adv-title">Advanced Settings</h2>
+            <button type="button" class="st-adv-reset" id="btn-adv-reset">Reset</button>
+          </div>
+
+          <div class="st-tabs" role="tablist" aria-label="Advanced settings sections">
+            <button type="button" role="tab" id="tab-shape" aria-selected="true" aria-controls="panel-shape" class="st-tab is-active">Shape &amp; Color</button>
+            <button type="button" role="tab" id="tab-export" aria-selected="false" aria-controls="panel-export" class="st-tab">Export</button>
+          </div>
+
+          <div id="panel-shape" role="tabpanel" aria-labelledby="tab-shape" class="st-stack">
+            <div class="st-adv-card">
+              <div class="st-sec-lbl">Shape Detail (mesh_res)</div>
+              <fieldset class="st-pills st-pills-3">
+                <legend class="sr-only">Shape Detail</legend>
+                <label><input type="radio" name="mesh_res" value="512" /><span>512</span></label>
+                <label><input type="radio" name="mesh_res" value="1024" checked /><span>1024</span></label>
+                <label><input type="radio" name="mesh_res" value="1536" /><span>1536</span></label>
+              </fieldset>
+            </div>
+
+            <div class="st-adv-card">
+              <div class="st-sec-lbl">Texture Quality (tex_res)</div>
+              <fieldset class="st-pills st-pills-4">
+                <legend class="sr-only">Texture Quality</legend>
+                <label><input type="radio" name="tex_res" value="512" /><span>512</span></label>
+                <label><input type="radio" name="tex_res" value="1024" /><span>1K</span></label>
+                <label><input type="radio" name="tex_res" value="2048" checked /><span>2K</span></label>
+                <label><input type="radio" name="tex_res" value="4096" /><span>4K</span></label>
+              </fieldset>
+            </div>
+
+            <div class="st-adv-card">
+              <div class="st-slider-head">
+                <label class="st-sec-lbl" for="adv-target-faces">Polygon Count</label>
+                <output class="st-slider-val" id="out-target-faces" for="adv-target-faces">35,000</output>
+              </div>
+              <input type="range" id="adv-target-faces" class="st-range" min="100" max="500000" step="100" value="35000" />
+              <div class="st-range-scale"><span>100</span><span>500k</span></div>
+            </div>
+
+            <div class="st-adv-card">
+              <div class="st-sec-lbl">Fine Tuning &amp; Baking</div>
+              <div class="st-adv-pair">
+                <div>
+                  <label class="st-sec-lbl" for="adv-steps">Texture Steps</label>
+                  <input type="number" id="adv-steps" class="st-num" min="1" max="100" step="1" value="12" />
+                </div>
+                <div>
+                  <label class="st-sec-lbl" for="adv-shape-steps">Shape Steps</label>
+                  <input type="number" id="adv-shape-steps" class="st-num" min="1" max="100" step="1" value="16" />
+                </div>
+                <div>
+                  <label class="st-sec-lbl" for="adv-remesh-res">Remesh Res</label>
+                  <input type="number" id="adv-remesh-res" class="st-num" min="128" max="4096" step="64" value="512" />
+                </div>
+                <div>
+                  <label class="st-sec-lbl" for="adv-uv-res">UV Atlas Res</label>
+                  <input type="number" id="adv-uv-res" class="st-num" min="128" max="4096" step="128" value="1024" />
+                </div>
+              </div>
+              <div class="st-adv-pair" style="margin-top:2px">
+                <label class="st-switch-row" for="adv-bake-normal">
+                  <span>Normal Map</span>
+                  <input type="checkbox" id="adv-bake-normal" switch checked />
+                </label>
+                <label class="st-switch-row" for="adv-bake-ao">
+                  <span>AO Map</span>
+                  <input type="checkbox" id="adv-bake-ao" switch checked />
+                </label>
+              </div>
+              <div class="st-adv-pair">
+                <div>
+                  <label class="st-sec-lbl" for="adv-ao-samples">AO Samples</label>
+                  <input type="number" id="adv-ao-samples" class="st-num" min="1" max="128" step="1" value="16" />
+                </div>
+                <div>
+                  <label class="st-sec-lbl" for="adv-max-input-side">Max Input Side</label>
+                  <input type="number" id="adv-max-input-side" class="st-num" min="128" max="4096" step="64" value="1024" />
+                </div>
+              </div>
+            </div>
+
+            <div class="st-adv-card">
+              <label class="st-switch-row" for="adv-rand-seed">
+                <span>Random seed each time</span>
+                <input type="checkbox" id="adv-rand-seed" switch />
+              </label>
+              <div class="st-seed-row">
+                <input type="number" id="adv-seed" class="st-num" min="0" max="2147483647" step="1" value="42" aria-label="Seed" />
+                <button type="button" class="st-shuffle-btn" id="btn-shuffle-seed">Shuffle</button>
+              </div>
+            </div>
+
+            <div class="st-adv-card">
+              <label class="st-switch-row" for="adv-delight">
+                <span>Delight photo (flatten shadows)</span>
+                <input type="checkbox" id="adv-delight" switch />
+              </label>
+              <div class="st-slider-head">
+                <label class="st-sec-lbl" for="adv-delight-strength">Delight Strength</label>
+                <output class="st-slider-val" id="out-delight-strength" for="adv-delight-strength">0.55</output>
+              </div>
+              <input type="range" id="adv-delight-strength" class="st-range" min="0" max="1" step="0.05" value="0.55" />
+            </div>
+
+            <!-- Contextual Model-Specific Options -->
+            <div class="st-adv-card" id="adv-card-pixal3d" hidden>
+              <div class="st-sec-lbl">Pixal3D Camera Options</div>
+              <label class="st-switch-row" for="adv-auto-fov">
+                <span>MoGe Auto-FOV (~620 MB lazy)</span>
+                <input type="checkbox" id="adv-auto-fov" switch />
+              </label>
+              <div>
+                <label class="st-sec-lbl" for="adv-camera-fov">Manual Camera FOV (°)</label>
+                <input type="number" id="adv-camera-fov" class="st-num" min="10" max="140" step="1" placeholder="auto (49.13)" />
+              </div>
+            </div>
+
+            <div class="st-adv-card" id="adv-card-direct3d" hidden>
+              <div class="st-sec-lbl">Direct3D-v3 Options</div>
+              <label class="st-switch-row" for="adv-d3d-upsample">
+                <span>1024³ Upsample (higher detail/VRAM)</span>
+                <input type="checkbox" id="adv-d3d-upsample" switch />
+              </label>
+            </div>
+
+            <div class="st-adv-card" id="adv-card-triposplat" hidden>
+              <div class="st-sec-lbl">TripoSplat Options</div>
+              <label class="st-sec-lbl" for="adv-gaussians">Gaussian Count</label>
+              <input type="number" id="adv-gaussians" class="st-num" min="32768" max="524288" step="16384" value="131072" />
+            </div>
+          </div>
+
+          <div id="panel-export" role="tabpanel" aria-labelledby="tab-export" class="st-stack" hidden>
+            <div class="st-adv-card">
+              <div class="st-sec-lbl">File Formats</div>
+              <fieldset class="st-adv-fmts" id="adv-formats-fieldset">
+                <legend class="sr-only">File Formats</legend>
+                <label><input type="checkbox" name="afmt" value="glb" checked /><span>.GLB (Games)</span></label>
+                <label><input type="checkbox" name="afmt" value="mixamo_zip" checked /><span>.ZIP (Mixamo)</span></label>
+                <label><input type="checkbox" name="afmt" value="obj_zip" /><span>.ZIP (OBJ)</span></label>
+                <label><input type="checkbox" name="afmt" value="stl" /><span>.STL (Print)</span></label>
+                <label><input type="checkbox" name="afmt" value="3mf" /><span>.3MF (Print)</span></label>
+                <label><input type="checkbox" name="afmt" value="ply" /><span>.PLY (Sculpt)</span></label>
+                <label id="afmt-usdz-lbl"><input type="checkbox" name="afmt" value="usdz" /><span>.USDZ (AR)</span></label>
+                <label id="afmt-qglb-lbl"><input type="checkbox" name="afmt" value="quad_glb" /><span>Quad .GLB <em class="st-pill-tag" data-avail="quad">lazy</em></span></label>
+                <label id="afmt-qobj-lbl"><input type="checkbox" name="afmt" value="quad_obj" /><span>Quad .OBJ <em class="st-pill-tag" data-avail="quad">lazy</em></span></label>
+              </fieldset>
+            </div>
+
+            <div class="st-adv-card">
+              <div class="st-sec-lbl">Background Removal (2)</div>
+              <fieldset class="st-adv-fmts st-bg-grid" id="bg-remover-fieldset">
+                <legend class="sr-only">Background Removal</legend>
+                <label><input type="radio" name="bg_remover" value="birefnet" checked /><span>BiRefNet</span></label>
+                <label><input type="radio" name="bg_remover" value="none" /><span>Off (RGBA)</span></label>
+              </fieldset>
+            </div>
+
+            <!-- Contextual Export Cards -->
+            <div class="st-adv-card" id="adv-card-mixamo">
+              <div class="st-sec-lbl">Mixamo Alignment</div>
+              <div class="st-adv-pair">
+                <div>
+                  <label class="st-sec-lbl" for="adv-mixamo-h">Height (m)</label>
+                  <input type="number" id="adv-mixamo-h" class="st-num" min="0.1" max="10" step="0.05" value="1.75" />
+                </div>
+                <div>
+                  <label class="st-sec-lbl" for="adv-mixamo-max-faces">Max Faces</label>
+                  <input type="number" id="adv-mixamo-max-faces" class="st-num" min="500" max="500000" step="500" value="45000" />
+                </div>
+              </div>
+              <div class="st-slider-head" style="margin-top:4px">
+                <label class="st-sec-lbl" for="adv-mixamo-yaw">Facing Angle (°)</label>
+                <output class="st-slider-val" id="out-mixamo-yaw" for="adv-mixamo-yaw">0°</output>
+              </div>
+              <input type="range" id="adv-mixamo-yaw" class="st-range" min="-360" max="360" step="15" value="0" />
+              <div class="st-range-scale"><span>-360°</span><span>360°</span></div>
+            </div>
+
+            <div class="st-adv-card" id="adv-card-print" hidden>
+              <div class="st-sec-lbl">3D Print Scale</div>
+              <label class="st-sec-lbl" for="adv-print-mm">Print Height (mm)</label>
+              <input type="number" id="adv-print-mm" class="st-num" min="5" max="1000" step="5" value="100" />
+            </div>
+
+            <div class="st-adv-card" id="adv-card-quad" hidden>
+              <div class="st-sec-lbl">Quad Retopology (opt-in)</div>
+              <div class="st-adv-pair">
+                <div>
+                  <label class="st-sec-lbl" for="adv-quad-faces">Target Quads</label>
+                  <input type="number" id="adv-quad-faces" class="st-num" min="500" max="100000" step="500" value="8000" />
+                </div>
+                <div>
+                  <label class="st-sec-lbl" for="adv-quad-angle">Sharp Angle (°)</label>
+                  <input type="number" id="adv-quad-angle" class="st-num" min="0" max="180" step="5" value="45" />
+                </div>
+              </div>
+            </div>
+
+            <div class="st-adv-card">
+              <div class="st-adv-pair">
+                <div>
+                  <label class="st-sec-lbl" for="adv-max-export-tex">Max Export Tex</label>
+                  <input type="number" id="adv-max-export-tex" class="st-num" min="256" max="4096" step="256" value="2048" />
+                </div>
+                <div style="display:flex;align-items:flex-end">
+                  <label class="st-switch-row" for="adv-blender-fbx" style="width:100%;min-height:36px">
+                    <span>.FBX <em class="st-pill-tag" id="tag-fbx-avail">~350M</em></span>
+                    <input type="checkbox" id="adv-blender-fbx" switch />
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sticky Action Row -->
+        <div class="st-cta-row">
+          <button type="button" class="st-go" id="btn-create">Create 3D Model (~75s)</button>
+          <button type="button" class="st-stop" id="btn-stop" hidden>Stop</button>
+        </div>
+      </section>
+
+      <!-- Right 3D Viewport & Workspace Column -->
+      <section class="st-panel st-right-col" aria-label="3D Preview, History &amp; Files">
+        <!-- Navigation Tabs -->
+        <div class="st-right-nav">
+          <div class="st-r-tabs" role="tablist" aria-label="Workspace views">
+            <button type="button" role="tab" id="rtab-preview" aria-controls="rpanel-preview" aria-selected="true" class="st-r-tab is-active" data-rview="preview">Preview</button>
+            <button type="button" role="tab" id="rtab-history" aria-controls="rpanel-history" aria-selected="false" tabindex="-1" class="st-r-tab" data-rview="history">History <span class="st-count" id="cnt-history" hidden>0</span></button>
+            <button type="button" role="tab" id="rtab-files" aria-controls="rpanel-files" aria-selected="false" tabindex="-1" class="st-r-tab" data-rview="files">Files <span class="st-count" id="cnt-files" hidden>0</span></button>
+          </div>
+          <span class="st-ttl-badge" id="ttl-badge" hidden title="Oldest file expires automatically on Colab"></span>
+        </div>
+
+        <!-- Preview View -->
+        <div id="rpanel-preview" role="tabpanel" aria-labelledby="rtab-preview" class="st-rpanel">
+          <div class="st-stage-wrap">
+            <div class="st-stage" id="stage-text" role="status" aria-live="polite">
+              Drop an image or try an example to start. Connect a Colab or Local GPU in Settings to generate.
+            </div>
+            <div class="st-progress-track" id="progress-track" hidden>
+              <div class="st-progress-bar" id="progress-bar"></div>
+            </div>
+          </div>
+
+          <!-- Empty State -->
+          <div id="empty-box" class="st-empty-wrap">
+            <div class="st-empty" id="glb-dropzone">
+              <h2>Turn any image into a 3D model</h2>
+              <p id="empty-desc-offline">
+                Generate textured, game- and print-ready 3D assets directly in your browser.
+                Connect a <strong>Google Colab GPU</strong> or <strong>Local GPU</strong> — or drop a
+                <code>.glb</code> file right here to inspect it in 360°.
+              </p>
+              <p id="empty-desc-online" hidden>
+                Your GPU is connected and ready. Drop an image on the left, pick a game-asset example below, or drop a <code>.glb</code> file right here to inspect it in 360°.
+              </p>
+              <div class="st-empty-actions">
+                <a class="st-ca-btn pri" id="btn-launch-colab" href="https://colab.research.google.com/github/arpitdev99/image-to-3d-studio-colab/blob/main/image_to_3d_studio_colab_connector.ipynb" target="_blank" rel="noopener noreferrer">Connect with Google Colab ↗</a>
+                <button type="button" class="st-ca-btn acc-outline" id="btn-open-gpu-setup">Paste GPU URL</button>
+                <label class="st-ca-btn" for="local-glb-input">Preview Local .GLB</label>
+                <input type="file" id="local-glb-input" accept=".glb,.gltf,model/gltf-binary,model/gltf+json" hidden />
+              </div>
+            </div>
+
+            <div class="st-sec-lbl">Try a game-asset example</div>
+            <div class="st-sample-row">
+              <button type="button" class="st-sample-btn" data-sample="character" data-preset="character_mixamo">
+                <img src="./samples/character_thumb.webp" alt="" width="34" height="34" loading="lazy" decoding="async" />
+                <span>Knight</span>
+              </button>
+              <button type="button" class="st-sample-btn" data-sample="sword" data-preset="game_prop">
+                <img src="./samples/sword_thumb.webp" alt="" width="34" height="34" loading="lazy" decoding="async" />
+                <span>Sword</span>
+              </button>
+              <button type="button" class="st-sample-btn" data-sample="chest" data-preset="game_prop">
+                <img src="./samples/chest_thumb.webp" alt="" width="34" height="34" loading="lazy" decoding="async" />
+                <span>Chest</span>
+              </button>
+              <button type="button" class="st-sample-btn" data-sample="helmet" data-preset="game_prop">
+                <img src="./samples/helmet_thumb.webp" alt="" width="34" height="34" loading="lazy" decoding="async" />
+                <span>Helmet</span>
+              </button>
+            </div>
+
+            <ol class="st-steps" aria-label="How your 3D model is made">
+              <li class="st-step-pill" data-step="0">
+                <span class="st-step-ico" aria-hidden="true">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+                </span>
+                <span class="st-step-body">
+                  <strong>Image</strong>
+                  <small>Pick &amp; clean photo</small>
+                </span>
+              </li>
+              <li class="st-step-pill" data-step="1">
+                <span class="st-step-ico" aria-hidden="true">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="M3.3 7 12 12l8.7-5"/><path d="M12 22V12"/></svg>
+                </span>
+                <span class="st-step-body">
+                  <strong>Shape</strong>
+                  <small>Build 3D form</small>
+                </span>
+              </li>
+              <li class="st-step-pill" data-step="2">
+                <span class="st-step-ico" aria-hidden="true">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.6-.7 1.6-1.7 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.7-1.7 1.7-1.7H16c3.3 0 6-2.7 6-6 0-5-4.5-8.4-10-8.4z"/></svg>
+                </span>
+                <span class="st-step-body">
+                  <strong>Color</strong>
+                  <small>Add look &amp; detail</small>
+                </span>
+              </li>
+              <li class="st-step-pill" data-step="3">
+                <span class="st-step-ico" aria-hidden="true">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                </span>
+                <span class="st-step-body">
+                  <strong>Save</strong>
+                  <small>View &amp; download</small>
+                </span>
+              </li>
+            </ol>
+          </div>
+
+          <!-- Active 3D Result / Preview State -->
+          <div id="result-box" class="st-result-wrap" hidden>
+            <div class="st-viewer-box" id="viewer-box">
+              <div class="st-viewer-canvas" id="viewer-mount"></div>
+              <div class="st-viewer-status" id="viewer-status" role="status" hidden></div>
+              <div class="st-vbar st-vbar-top">
+                <div class="st-vgrp">
+                  <button type="button" class="st-vbtn" data-cam="front">Front</button>
+                  <button type="button" class="st-vbtn mob-hide" data-cam="back">Back</button>
+                  <button type="button" class="st-vbtn mob-hide" data-cam="left">Left</button>
+                  <button type="button" class="st-vbtn mob-hide" data-cam="right">Right</button>
+                  <button type="button" class="st-vbtn mob-hide" data-cam="top">Top</button>
+                  <button type="button" class="st-vbtn" data-cam="reset">Reset</button>
+                  <button type="button" class="st-vbtn" id="btn-v-spin" aria-pressed="false">Spin</button>
+                </div>
+                <div class="st-vgrp">
+                  <button type="button" class="st-vbtn is-on" data-mode="pbr" aria-pressed="true">Color</button>
+                  <button type="button" class="st-vbtn" data-mode="wire" aria-pressed="false">Wire</button>
+                  <button type="button" class="st-vbtn" data-mode="clay" aria-pressed="false">Clay</button>
+                  <button type="button" class="st-vbtn" data-mode="normal" aria-pressed="false">Normals</button>
+                </div>
+                <div class="st-vgrp">
+                  <button type="button" class="st-vbtn is-on" data-light="studio" aria-pressed="true">Studio</button>
+                  <button type="button" class="st-vbtn mob-hide" data-light="warm" aria-pressed="false">Warm</button>
+                  <button type="button" class="st-vbtn mob-hide" data-light="cool" aria-pressed="false">Cool</button>
+                  <button type="button" class="st-vbtn mob-hide" data-light="flat" aria-pressed="false">Flat</button>
+                  <button type="button" class="st-vbtn is-on" id="btn-v-grid" aria-pressed="true">Grid</button>
+                  <button type="button" class="st-vbtn" id="btn-v-shot">Shot</button>
+                  <button type="button" class="st-vbtn" id="btn-v-fs">Full</button>
+                </div>
+              </div>
+              <div class="st-vbar st-vbar-bot">
+                <div class="st-vhud" id="viewer-hud"></div>
+                <button type="button" class="st-vbtn st-vclose" id="btn-v-close" title="Close preview">Back</button>
+              </div>
+            </div>
+
+            <div class="st-batch-strip" id="batch-strip" hidden></div>
+            <div class="st-dl-bar" id="dl-pills"></div>
+
+            <div class="st-reexport-bar" id="reexport-bar" hidden>
+              <span class="st-sec-lbl" style="margin:0">Re-export:</span>
+              <select id="reexport-format" class="st-select" aria-label="Re-export format">
+                <option value="quad_glb">Quad .GLB</option>
+                <option value="quad_obj">Quad .OBJ</option>
+                <option value="mixamo_zip">Mixamo .ZIP</option>
+                <option value="obj_zip">OBJ .ZIP</option>
+                <option value="stl">.STL (Print)</option>
+                <option value="3mf">.3MF (Print)</option>
+                <option value="ply">.PLY (Sculpt)</option>
+                <option value="usdz">.USDZ (AR)</option>
+              </select>
+              <span class="st-rex-opts" id="rex-opts">
+                <input type="number" id="rex-print-mm" class="st-num st-num-xs" min="5" max="1000" step="5" value="100" title="Print height (mm)" aria-label="Print height mm" hidden />
+                <input type="number" id="rex-mixamo-h" class="st-num st-num-xs" min="0.1" max="10" step="0.05" value="1.75" title="Character height (m)" aria-label="Character height m" hidden />
+                <input type="number" id="rex-mixamo-yaw" class="st-num st-num-xs" min="-360" max="360" step="15" value="0" title="Facing angle (°)" aria-label="Facing angle degrees" hidden />
+                <input type="number" id="rex-quad-faces" class="st-num st-num-xs" min="500" max="100000" step="500" value="8000" title="Target quads" aria-label="Target quads" hidden />
+                <input type="number" id="rex-quad-angle" class="st-num st-num-xs" min="0" max="180" step="5" value="45" title="Sharp angle (°)" aria-label="Sharp angle degrees" hidden />
+              </span>
+              <button type="button" class="st-mini-btn st-ca-connect-btn" id="btn-reexport">Export</button>
+              <label class="st-inline-chk" title="Delete single output files from Colab GPU right after downloading (skips bundle.zip)">
+                <input type="checkbox" id="chk-delete-after-dl" />
+                <span>Delete after DL</span>
+              </label>
+            </div>
+
+            <div class="st-stats-row">
+              <div class="st-stats" id="result-stats"></div>
+              <button type="button" class="st-mini-btn" id="btn-show-cutout" hidden>View Cutout</button>
+            </div>
+            <div class="st-cutout-box" id="cutout-box" hidden>
+              <img id="cutout-img" alt="Background removal cutout preview" />
+            </div>
+          </div>
+        </div>
+
+        <!-- History View -->
+        <div id="rpanel-history" role="tabpanel" aria-labelledby="rtab-history" class="st-rpanel" hidden>
+          <div class="st-list-head">
+            <span class="st-list-title">Jobs &amp; Batches on GPU</span>
+            <div class="st-upload-btns">
+              <button type="button" class="st-mini-btn" id="btn-history-refresh">Refresh</button>
+              <button type="button" class="st-mini-btn" id="btn-history-cleanup">Cleanup</button>
+            </div>
+          </div>
+          <div class="st-list-body" id="history-list">
+            <div class="st-list-empty">Connect a GPU backend to inspect your recent jobs and batches.</div>
+          </div>
+        </div>
+
+        <!-- Files View -->
+        <div id="rpanel-files" role="tabpanel" aria-labelledby="rtab-files" class="st-rpanel" hidden>
+          <div class="st-list-head">
+            <span class="st-list-title">Stored Outputs &amp; Previews (60 min TTL)</span>
+            <div class="st-upload-btns">
+              <button type="button" class="st-mini-btn" id="btn-files-refresh">Refresh</button>
+              <button type="button" class="st-mini-btn is-danger" id="btn-files-prune">Prune Expired</button>
+            </div>
+          </div>
+          <div class="st-list-body" id="files-list">
+            <div class="st-list-empty">Connect a GPU backend to browse, preview, download, or delete stored files.</div>
+          </div>
+        </div>
+
+        <div class="st-warn" id="warn-banner" role="alert" hidden></div>
+      </section>
+    </main>
+
+    <footer class="st-footer">
+      © 2026 Image to 3D Studio · Created by <a href="https://github.com/arpitdev99" target="_blank" rel="noopener noreferrer">Arpit (@arpitdev99)</a> · 6 commercial-safe 3D pipelines · <button type="button" class="st-foot-btn" id="btn-force-update">Force Update</button>
+    </footer>
+  </div>
+
+  <div class="st-update-banner" id="update-banner" role="status" aria-live="polite" hidden>
+    <span id="update-banner-text">New version available.</span>
+    <button type="button" class="st-ca-btn pri" id="btn-apply-update">Update &amp; Reload</button>
+    <button type="button" class="st-ca-btn" id="btn-dismiss-update">Later</button>
+  </div>
+
+  <!-- Connect Agent Native Popover -->
+  <div id="agent-popover" popover class="st-ca-pop" aria-label="Connect Agent">
+    <div class="st-ov-top st-ca-head">
+      <div class="st-ca-title-wrap">
+        <span class="st-ca-emblem" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="4" y="8" width="16" height="11" rx="4"></rect>
+            <path d="M12 8V4"></path>
+            <circle cx="12" cy="3" r="1.2" fill="currentColor" stroke="none"></circle>
+            <circle cx="9.25" cy="13.5" r="1.25" fill="currentColor" stroke="none"></circle>
+            <circle cx="14.75" cy="13.5" r="1.25" fill="currentColor" stroke="none"></circle>
+            <path d="M2 13.5h2M20 13.5h2"></path>
+          </svg>
+        </span>
+        <div>
+          <span class="st-ov-title">Connect Agent</span>
+          <span class="st-ca-badge" id="agent-status-badge">
+            <span class="st-dot" aria-hidden="true"></span>
+            <span id="agent-status-text">Placeholder values</span>
+          </span>
+        </div>
+      </div>
+      <button type="button" class="st-ov-close" popovertarget="agent-popover" popovertargetaction="hide" aria-label="Close">×</button>
+    </div>
+
+    <p class="st-ca-note">
+      Paste into Claude, Cursor, ChatGPT, or your script to drive your Colab or Local GPU via REST.
+    </p>
+
+    <div class="st-ca-offline" id="agent-offline-cta">
+      <span>No GPU connected yet — connect one to auto-fill your live URL &amp; key.</span>
+      <button type="button" class="st-mini-btn st-ca-connect-btn" id="btn-agent-open-settings">Setup GPU</button>
+    </div>
+
+    <div class="st-ca-tabs" role="tablist" aria-label="Agent integration snippets">
+      <button type="button" role="tab" id="ca-tab-prompt" aria-controls="agent-code-panel" aria-selected="true" class="st-ca-tab is-active" data-snippet="prompt">Agent Prompt</button>
+      <button type="button" role="tab" id="ca-tab-curl" aria-controls="agent-code-panel" aria-selected="false" tabindex="-1" class="st-ca-tab" data-snippet="curl">cURL</button>
+      <button type="button" role="tab" id="ca-tab-python" aria-controls="agent-code-panel" aria-selected="false" tabindex="-1" class="st-ca-tab" data-snippet="python">Python</button>
+      <button type="button" role="tab" id="ca-tab-js" aria-controls="agent-code-panel" aria-selected="false" tabindex="-1" class="st-ca-tab" data-snippet="js">JS / Fetch</button>
+    </div>
+
+    <div id="agent-code-panel" role="tabpanel" aria-labelledby="ca-tab-prompt" class="st-ca-panel">
+      <div class="st-ca-code-bar">
+        <span class="st-ca-meta" id="agent-snippet-meta">REST · 7 presets · 6 models · 26 overrides</span>
+        <div class="st-ca-tools">
+          <button type="button" class="st-ca-tool-btn" id="btn-toggle-key" aria-pressed="false" title="Show or mask your Bearer session key in the preview">Show key</button>
+          <button type="button" class="st-ca-tool-btn" id="btn-copy-url" title="Copy backend base URL only">Copy URL</button>
+        </div>
+      </div>
+      <pre class="st-ca-code" id="agent-code" tabindex="0"></pre>
+    </div>
+
+    <div class="st-copy-row">
+      <span class="st-copy-wrap">
+        <button type="button" class="st-ca-btn pri" id="btn-copy-snippet">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="9" y="9" width="13" height="13" rx="2"></rect>
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+          </svg>
+          <span>Copy Agent Prompt</span>
+        </button>
+        <span class="st-tip" role="status"></span>
+      </span>
+    </div>
+
+    <div class="st-ca-docs" id="agent-docs-row" aria-label="API documentation links">
+      <span class="st-ca-docs-lbl">Docs:</span>
+      <a id="doc-llms" href="#" target="_blank" rel="noopener noreferrer" aria-disabled="true">llms.txt</a>
+      <a id="doc-llms-full" href="#" target="_blank" rel="noopener noreferrer" aria-disabled="true">llms-full.txt</a>
+      <a id="doc-caps" href="#" target="_blank" rel="noopener noreferrer" aria-disabled="true">capabilities</a>
+      <a id="doc-help" href="#" target="_blank" rel="noopener noreferrer" aria-disabled="true">help</a>
+      <a class="st-ca-credit" href="https://github.com/arpitdev99" target="_blank" rel="noopener noreferrer">by Arpit ↗</a>
+    </div>
+  </div>
+
+  <!-- Tabbed GPU Backend & Settings Native Modal Dialog -->
+  <dialog id="settings-dialog" closedby="any" aria-labelledby="settings-title" class="st-modal st-modal-wide">
+    <div class="st-ov-top">
+      <h2 id="settings-title" class="st-ov-title">GPU Backend &amp; Settings</h2>
+      <button type="button" class="st-ov-close" id="btn-settings-close" aria-label="Close">×</button>
+    </div>
+
+    <div class="st-set-tabs" role="tablist" aria-label="Settings sections">
+      <button type="button" role="tab" id="stab-conn" aria-controls="spanel-conn" aria-selected="true" class="st-set-tab is-active" data-stab="conn">Connection</button>
+      <button type="button" role="tab" id="stab-defaults" aria-controls="spanel-defaults" aria-selected="false" tabindex="-1" class="st-set-tab" data-stab="defaults">Session Defaults</button>
+      <button type="button" role="tab" id="stab-system" aria-controls="spanel-system" aria-selected="false" tabindex="-1" class="st-set-tab" data-stab="system">GPU &amp; System</button>
+    </div>
+
+    <!-- Settings Tab 1: Connection -->
+    <div id="spanel-conn" role="tabpanel" aria-labelledby="stab-conn" class="st-stack">
+      <div class="st-sec-lbl">Compute Mode</div>
+      <fieldset class="st-pills st-pills-2" id="backend-mode-fieldset">
+        <legend class="sr-only">Compute Mode</legend>
+        <label><input type="radio" name="backend_mode" value="colab" checked /><span>Colab GPU</span></label>
+        <label><input type="radio" name="backend_mode" value="local" /><span>Local GPU</span></label>
+      </fieldset>
+
+      <form id="backend-form" class="st-stack">
+        <div>
+          <label class="st-sec-lbl" for="cfg-api-url">Backend API URL</label>
+          <input type="url" id="cfg-api-url" class="st-ca-inp" placeholder="https://your-gpu-endpoint.example.com" autofocus />
+          <p class="st-help" id="backend-mode-hint">
+            Open the <a href="https://colab.research.google.com/github/arpitdev99/image-to-3d-studio-colab/blob/main/image_to_3d_studio_colab_connector.ipynb" target="_blank" rel="noopener noreferrer" style="color:var(--acc-fg)">Colab Connector notebook</a>, click <strong>Run all</strong>, then click <strong>Open Image to 3D Studio</strong> — or paste your public HTTPS GPU URL above.
+          </p>
+        </div>
+
+        <div>
+          <div class="st-lbl-row">
+            <label class="st-sec-lbl" for="cfg-api-key" style="margin:0">Access Key (Bearer Token)</label>
+            <button type="button" class="st-link-btn" id="btn-toggle-cfg-key" aria-pressed="false">Show</button>
+          </div>
+          <input type="password" id="cfg-api-key" class="st-ca-inp" placeholder="st3d_..." autocomplete="off" />
+        </div>
+
+        <label class="st-switch-row" for="cfg-remember">
+          <span>Remember in this browser (localStorage)</span>
+          <input type="checkbox" id="cfg-remember" switch />
+        </label>
+
+        <div class="st-ca-actions" style="margin-top:2px">
+          <button type="submit" class="st-ca-btn pri" id="btn-save-backend">Save &amp; Test Connection</button>
+          <button type="button" class="st-ca-btn" id="btn-disconnect-backend">Disconnect</button>
+        </div>
+      </form>
+
+      <div class="st-help-box">
+        <strong>Direct &amp; Private:</strong> Images and generated 3D models transfer <em>directly</em> between your browser and your connected GPU session — no third-party asset storage.<br />
+        Created by <a href="https://github.com/arpitdev99" target="_blank" rel="noopener noreferrer" style="color:var(--acc-fg)">Arpit (github.com/arpitdev99)</a>.
+      </div>
+    </div>
+
+    <!-- Settings Tab 2: Live Session Defaults (GET/PATCH/RESET /api/v1/config) -->
+    <div id="spanel-defaults" role="tabpanel" aria-labelledby="stab-defaults" class="st-stack" hidden>
+      <div class="st-list-empty" id="defaults-offline-note">Connect a GPU backend first to read and tune live session defaults.</div>
+      <div id="defaults-controls" class="st-stack" hidden>
+        <div class="st-adv-pair">
+          <div>
+            <label class="st-sec-lbl" for="cfg-def-model">Default Model</label>
+            <select id="cfg-def-model" class="st-select st-select-full">
+              <option value="trellis2">TRELLIS.2</option>
+              <option value="pixal3d">Pixal3D</option>
+              <option value="triposplat">TripoSplat</option>
+              <option value="direct3d_v3">Direct3D-v3</option>
+              <option value="triposg">TripoSG</option>
+              <option value="triposr">TripoSR</option>
+            </select>
+          </div>
+          <div>
+            <label class="st-sec-lbl" for="cfg-def-quality">Default Quality</label>
+            <select id="cfg-def-quality" class="st-select st-select-full">
+              <option value="Fast">Fast</option>
+              <option value="Balanced">Balanced</option>
+              <option value="High">High</option>
+              <option value="Ultra">Ultra</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="st-sec-lbl" for="cfg-def-bg">Default Background Remover</label>
+          <select id="cfg-def-bg" class="st-select st-select-full">
+            <option value="birefnet">BiRefNet (Standard)</option>
+            <option value="none">Off (Pre-masked RGBA)</option>
+          </select>
+        </div>
+
+        <div class="st-adv-pair">
+          <div>
+            <label class="st-sec-lbl" for="cfg-idle-min">Idle Shutdown (min)</label>
+            <input type="number" id="cfg-idle-min" class="st-num" min="0" max="240" step="5" value="0" title="0 = disabled, or 5..240 min" />
+          </div>
+          <div>
+            <label class="st-sec-lbl" for="cfg-ttl-min">File TTL (min)</label>
+            <input type="number" id="cfg-ttl-min" class="st-num" min="5" max="1440" step="5" value="60" />
+          </div>
+        </div>
+
+        <div class="st-adv-pair">
+          <div>
+            <label class="st-sec-lbl" for="cfg-rate-limit">Rate Limit (/min)</label>
+            <input type="number" id="cfg-rate-limit" class="st-num" min="0" max="600" step="1" value="6" title="0 = unlimited" />
+          </div>
+          <div style="display:flex;align-items:flex-end">
+            <label class="st-switch-row" for="cfg-enable-fbx" style="width:100%;min-height:36px">
+              <span>Allow Blender .FBX</span>
+              <input type="checkbox" id="cfg-enable-fbx" switch />
+            </label>
+          </div>
+        </div>
+
+        <p class="st-help" id="idle-countdown-note" hidden></p>
+
+        <div class="st-ca-actions" style="margin-top:4px">
+          <button type="button" class="st-ca-btn pri" id="btn-apply-config">Save Live Defaults</button>
+          <button type="button" class="st-ca-btn" id="btn-reset-config">Reset Defaults</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Settings Tab 3: GPU & System Telemetry -->
+    <div id="spanel-system" role="tabpanel" aria-labelledby="stab-system" class="st-stack" hidden>
+      <div class="st-list-empty" id="sys-offline-note">Connect a GPU backend first to view live telemetry and manage the runtime.</div>
+      <div id="runtime-controls" class="st-stack" hidden>
+        <div class="st-tele-grid">
+          <div class="st-tele-card">
+            <span class="st-tele-lbl">VRAM</span>
+            <strong id="tele-vram">—</strong>
+            <span class="st-tele-sub" id="tele-gpu">—</span>
+          </div>
+          <div class="st-tele-card">
+            <span class="st-tele-lbl">System RAM</span>
+            <strong id="tele-ram">—</strong>
+            <span class="st-tele-sub" id="tele-util">GPU 0%</span>
+          </div>
+          <div class="st-tele-card">
+            <span class="st-tele-lbl">Free Disk</span>
+            <strong id="tele-disk">—</strong>
+            <span class="st-tele-sub" id="tele-storage">—</span>
+          </div>
+          <div class="st-tele-card">
+            <span class="st-tele-lbl">Queue / Jobs</span>
+            <strong id="tele-queue">—</strong>
+            <span class="st-tele-sub" id="tele-uptime">—</span>
+          </div>
+        </div>
+
+        <div class="st-help-box" id="tele-details" style="margin-top:0">
+          Tunnel: — · Loaded models: none
+        </div>
+
+        <div class="st-sys-grid st-sys-grid-5">
+          <button type="button" class="st-mini-btn" id="btn-sys-status">Refresh</button>
+          <button type="button" class="st-mini-btn" id="btn-sys-vram">Free VRAM</button>
+          <button type="button" class="st-mini-btn" id="btn-sys-prune">Prune Files</button>
+          <button type="button" class="st-mini-btn" id="btn-sys-cleanup">Clean Jobs</button>
+          <button type="button" class="st-mini-btn is-danger" id="btn-sys-disconnect">Shutdown GPU</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="st-set-status" id="settings-status" role="status" hidden></div>
+  </dialog>
+
+  <!-- Colab Auto-Connect Loading Overlay -->
+  <div id="colab-connect-overlay" class="st-connect-overlay" role="status" aria-live="polite" hidden>
+    <div class="st-connect-card">
+      <div class="st-cube-scene" aria-hidden="true">
+        <div class="st-cube" id="connect-cube">
+          <span class="st-face f1"></span>
+          <span class="st-face f2"></span>
+          <span class="st-face f3"></span>
+          <span class="st-face f4"></span>
+          <span class="st-face f5"></span>
+          <span class="st-face f6"></span>
+        </div>
+        <div class="st-connect-check" id="connect-check">
+          <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="20 6 9 17 4 12"></polyline>
+          </svg>
+        </div>
+      </div>
+
+      <h2 class="st-connect-title" id="connect-title">Connecting to Google Colab GPU</h2>
+      <p class="st-connect-sub" id="connect-sub">Securing your session key inside the browser...</p>
+
+      <div class="st-connect-bar" aria-hidden="true">
+        <div class="st-connect-bar-fill" id="connect-bar-fill"></div>
+      </div>
+
+      <ul class="st-connect-steps" id="connect-steps">
+        <li class="is-done" data-cstep="0"><span class="st-sdot"></span>Reading session key</li>
+        <li data-cstep="1"><span class="st-sdot"></span>Verifying GPU tunnel</li>
+        <li data-cstep="2"><span class="st-sdot"></span>Loading live capabilities</li>
+      </ul>
+
+      <div class="st-connect-actions" id="connect-actions" hidden>
+        <button type="button" class="st-ca-btn pri" id="btn-connect-settings">Open Settings</button>
+        <button type="button" class="st-ca-btn" id="btn-connect-dismiss">Dismiss</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./app.js?v=22"></script>
+</body>
+</html>
