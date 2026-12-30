@@ -5,9 +5,8 @@ Public 1-click Google Colab launcher for **Image to 3D Studio** by [Arpit](https
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/arpitdev99/image-to-3d-studio-colab/blob/main/image_to_3d_studio_colab_connector.ipynb)
 
 ## Headless Architecture Audit
-`image_to_3d_studio_colab_connector.ipynb` is a **100% headless REST & MCP API server** (2 cells: launcher markdown + Python backend, **0** Gradio/Streamlit/ipywidgets/blocking `input()` calls):
-- **44 FastAPI REST routes** (auth via `Authorization: Bearer <API_KEY>` or `X-API-Key: <API_KEY>`)
-- **11 MCP tools** (`POST /mcp`): `get_help`, `get_status`, `list_models`, `create_3d_job`, `get_3d_job`, `cancel_3d_job`, `create_3d_batch`, `get_3d_batch`, `cancel_3d_batch`, `image_to_3d`, `reexport_3d_job`
+`image_to_3d_studio_colab_connector.ipynb` is a **100% headless REST API server** (2 cells: launcher markdown + Python backend, **0** Gradio/Streamlit/ipywidgets/blocking `input()` calls, **MCP removed** for simplicity):
+- **43 FastAPI REST routes** (auth via `Authorization: Bearer <API_KEY>` or `X-API-Key: <API_KEY>`)
 - **Newly added REST endpoints:**
   - `GET /api/v1/preprocessors` (public) — List registered zero-GPU image preprocessors
   - `GET /api/v1/queue` (auth) — Live queue counts, pending depth, GPU busy flag, and active job summary
@@ -15,9 +14,9 @@ Public 1-click Google Colab launcher for **Image to 3D Studio** by [Arpit](https
   - `GET /api/v1/jobs/{job_id}/progress` (auth) — Lightweight progress, ETA, and `queue_position` polling endpoint
   - `GET /metrics` (auth) — Prometheus-compatible runtime metrics (`st3d_jobs_total`, `st3d_active_jobs`, `st3d_gpu_busy`, `st3d_disk_free_bytes`, `st3d_uptime_seconds`)
   - **HTTP `Range: bytes=start-end`** (`206 Partial Content` + `Accept-Ranges: bytes`) resumable downloads on `GET /api/v1/files/{filename}`
-- **All 7 registries active:**
+- **All 7 registries active (simplified):**
   - `MODEL_REGISTRY`: 6 models (`trellis2`, `pixal3d`, `triposplat`, `direct3d_v3`, `triposg`, `triposr`)
-  - `BG_REMOVERS`: 5 background removers (`birefnet`, `birefnet_v2_lite`, `birefnet_v2`, `ben2`, `none`)
+  - `BG_REMOVERS`: 2 background removers (`birefnet`, `none`)
   - `HELPER_REGISTRY`: `MoGe`
   - `PRESET_REGISTRY`: 7 workflow presets (`game_prop`, `character_mixamo`, `hero_product`, `game_quad_ready`, `print_sharp`, `print_mit_only`, `fast_draft`)
   - `QUALITY_PROFILES`: 4 quality tiers
