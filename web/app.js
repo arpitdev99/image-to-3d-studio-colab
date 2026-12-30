@@ -1,5 +1,5 @@
 // Image to 3D Studio — Created by Arpit (https://github.com/arpitdev99)
-const APP_VERSION = "22";
+const APP_VERSION = "23";
 const QUALITY_PROFILES = {
   Fast:     { mesh_res: 512,  remesh_res: 384, uv_res: 1024, tex_res: 1024, target_faces: 10000,  steps: 8,  shape_steps: 12, bake_normal: true, bake_ao: false, ao_samples: 12, eta: "~35s" },
   Balanced: { mesh_res: 1024, remesh_res: 512, uv_res: 1024, tex_res: 2048, target_faces: 35000,  steps: 12, shape_steps: 16, bake_normal: true, bake_ao: true,  ao_samples: 16, eta: "~75s" },
@@ -598,7 +598,7 @@ function tunnelBypassHeaders(targetUrl = "") {
   if (!raw) return {};
   try {
     const host = new URL(raw).hostname.toLowerCase();
-    if (host.endsWith(".pinggy.link") || host.endsWith(".pinggy-free.link") || host.endsWith(".pinggy.io") || host.endsWith(".pinggy.online")) {
+    if (host.endsWith(".pinggy.link") || host.endsWith(".pinggy-free.link") || host.endsWith(".pinggy.io") || host.endsWith(".pinggy.online") || host.endsWith(".pinggy.net")) {
       return { "X-Pinggy-No-Screen": "1" };
     }
     if (host.endsWith(".tunnl.gg")) {
