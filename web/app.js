@@ -1,5 +1,5 @@
 // Image to 3D Studio — Created by Arpit (https://github.com/arpitdev99)
-const APP_VERSION = "23";
+const APP_VERSION = "24";
 const QUALITY_PROFILES = {
   Fast:     { mesh_res: 512,  remesh_res: 384, uv_res: 1024, tex_res: 1024, target_faces: 10000,  steps: 8,  shape_steps: 12, bake_normal: true, bake_ao: false, ao_samples: 12, eta: "~35s" },
   Balanced: { mesh_res: 1024, remesh_res: 512, uv_res: 1024, tex_res: 2048, target_faces: 35000,  steps: 12, shape_steps: 16, bake_normal: true, bake_ao: true,  ao_samples: 16, eta: "~75s" },
@@ -49,7 +49,7 @@ const state = {
   origImageFile: null,  // Kept for Undo / Before-After preprocess
   preprocessedFile: null,
   showingOriginal: false,
-  backend: { mode: "colab", url: "", key: "", remember: false, online: false },
+  backend: { mode: "colab", url: "", key: "", remember: false, online: false, authError: false },
   capabilities: null,
   presets: { ...FALLBACK_PRESETS },
   presetModified: false,
@@ -440,7 +440,7 @@ function persistBackend() {
 }
 
 function clearBackend() {
-  state.backend = { mode: "colab", url: "", key: "", remember: false, online: false };
+  state.backend = { mode: "colab", url: "", key: "", remember: false, online: false, authError: false };
   state.capabilities = null;
   state.serverDefaults = null;
   state.usage = null;
@@ -502,6 +502,13 @@ function updateGpuBadge(health, errMsg = "") {
   }
   if (health) {
     const shortGpu = String(health.gpu || "GPU").replace("NVIDIA ", "").replace("Tesla ", "");
+    if (state.backend.authError) {
+      els.gpuBtn.classList.add("is-busy");
+      els.gpuText.textContent = `${shortGpu} · Key Rejected`;
+      syncBackendDependentUI();
+      renderAgentSnippet();
+      return;
+    }
     const vram = health.vram_total_gb ? `${Number(health.vram_used_gb || 0).toFixed(1)}/${Number(health.vram_total_gb).toFixed(1)} GB` : "";
     const status = health.busy ? "Busy" : (health.exporting_count > 0 ? "Exporting" : "Idle");
     els.gpuBtn.classList.add("is-online");
@@ -627,7 +634,10 @@ function normalizeApiUrl(rawUrl) {
 
 function authHeaders(extra = {}, targetUrl = "") {
   const h = { ...tunnelBypassHeaders(targetUrl), ...extra };
-  if (state.backend.key) h.Authorization = `Bearer ${state.backend.key}`;
+  if (state.backend.key) {
+    h.Authorization = `Bearer ${state.backend.key}`;
+    h["X-API-Key"] = state.backend.key;
+  }
   return h;
 }
 
@@ -1119,23 +1129,43 @@ function renderTelemetry(sys) {
 }
 
 async function fetchCapabilitiesAndConfig(syncWorkspace = false) {
-  if (!state.backend.url) return;
+  if (!state.backend.url) return { authOk: false, authStatus: 0 };
+  let authOk = true;
+  let authStatus = 200;
   try {
     const capResp = await apiFetch("/api/v1/capabilities", {}, 0);
     if (capResp.ok) applyServerCapabilities(await capResp.json());
-  } catch { /* older backend */ }
+  } catch (err) {
+    if (err?.status === 401) { authOk = false; authStatus = 401; }
+  }
   try {
     const cfgResp = await apiFetch("/api/v1/config", {}, 0);
     if (cfgResp.ok) {
       const cfg = await cfgResp.json();
       applyServerConfigToUI(cfg.defaults || cfg, syncWorkspace);
+    } else if (cfgResp.status === 401) {
+      authOk = false;
+      authStatus = 401;
     }
-  } catch { /* older backend */ }
+  } catch (err) {
+    if (err?.status === 401) { authOk = false; authStatus = 401; }
+  }
+  if (!authOk) {
+    state.backend.authError = true;
+    return { authOk: false, authStatus };
+  }
+  state.backend.authError = false;
   try {
     const sysResp = await apiFetch("/api/v1/system/status", {}, 0);
     if (sysResp.ok) renderTelemetry(await sysResp.json());
-  } catch { /* older backend */ }
+  } catch (err) {
+    if (err?.status === 401) {
+      state.backend.authError = true;
+      return { authOk: false, authStatus: 401 };
+    }
+  }
   refreshCountsOnly();
+  return { authOk: true, authStatus: 200 };
 }
 
 async function refreshCountsOnly() {
@@ -1158,6 +1188,7 @@ async function refreshCountsOnly() {
 async function checkHealth(showInModal = false, syncWorkspace = false) {
   const url = state.backend.url;
   if (!url) {
+    state.backend.authError = false;
     updateGpuBadge(null);
     return false;
   }
@@ -1168,16 +1199,26 @@ async function checkHealth(showInModal = false, syncWorkspace = false) {
     const data = await resp.json();
     const ms = Math.round(performance.now() - t0);
     state.backend.online = true;
+    state.backend.authError = false;
+    const syncRes = await fetchCapabilitiesAndConfig(syncWorkspace);
+    if (!syncRes.authOk && syncRes.authStatus === 401) {
+      state.backend.authError = true;
+      updateGpuBadge(data);
+      const authMsg = "GPU is reachable, but the session key was rejected (HTTP 401). Open Settings to update your key.";
+      setWarning(authMsg);
+      if (showInModal) setModalStatus(authMsg, true);
+      return false;
+    }
     updateGpuBadge(data);
     if (showInModal) {
       const tunnelNote = data.tunnel_alive === false ? " (⚠ tunnel_alive: false)" : "";
       const prov = data.tunnel_provider ? ` via ${data.tunnel_provider}` : "";
       setModalStatus(`Connected to ${data.gpu || "GPU"}${prov} (${ms} ms) · Queue: ${data.queue_depth ?? 0}${tunnelNote}`);
     }
-    fetchCapabilitiesAndConfig(syncWorkspace);
     return true;
   } catch (err) {
     state.backend.online = false;
+    state.backend.authError = false;
     updateGpuBadge(null, err.message);
     if (showInModal) {
       const mixed = location.protocol === "https:" && url.startsWith("http://");
@@ -2037,7 +2078,7 @@ async function runGeneration() {
     } else {
       setWarning(String(err.message || err));
       setStage(err.status === 401 ? "Auth error — update your key in Settings." : "Stopped. Check settings or try Fast quality.", null, -1);
-      if (err.status === 401) openSettingsDialog();
+      if (err.status === 401) openSettingsDialog("conn", String(err.message || "Session key rejected (HTTP 401)."), true);
     }
   } finally {
     state.busy = false;
@@ -2373,7 +2414,7 @@ function switchSettingsTab(name) {
 // ---------------------------------------------------------------------------
 // Dialog, #hash Auto-Connect & Events
 // ---------------------------------------------------------------------------
-function openSettingsDialog(tabName = "conn") {
+function openSettingsDialog(tabName = "conn", statusMsg = "", isError = false) {
   setRadio("backend_mode", state.backend.mode);
   updateBackendModeHint();
   els.cfgUrl.value = state.backend.url;
@@ -2381,7 +2422,8 @@ function openSettingsDialog(tabName = "conn") {
   els.cfgKey.type = "password";
   els.btnToggleCfgKey.textContent = "Show";
   els.cfgRemember.checked = state.backend.remember;
-  els.settingsStatus.hidden = true;
+  if (statusMsg) setModalStatus(statusMsg, isError);
+  else els.settingsStatus.hidden = true;
   switchSettingsTab(tabName);
   if (!els.settingsDialog.open) els.settingsDialog.showModal();
 }
@@ -2440,7 +2482,7 @@ function applyColabHashConnect() {
   setConnectStep(1, 42);
   els.connectOverlay.hidden = false;
 
-  state.backend = { mode: "colab", url: colabUrl, key, remember: false, online: false };
+  state.backend = { mode: "colab", url: colabUrl, key, remember: false, online: false, authError: false };
   persistBackend();
   renderAgentSnippet();
   setStage("Auto-connecting to your Google Colab GPU...", null, -1);
@@ -2459,6 +2501,12 @@ function applyColabHashConnect() {
       setStage("Connected to your Google Colab GPU! Upload 1–16 images to start.", null, 0);
       if (state.overlayHideTimer) clearTimeout(state.overlayHideTimer);
       state.overlayHideTimer = setTimeout(hideConnectOverlay, 1050);
+    } else if (state.backend.authError) {
+      els.connectOverlay.classList.add("is-error");
+      els.connectTitle.textContent = "Session Key Rejected (HTTP 401)";
+      els.connectSub.textContent = "The GPU is reachable, but the session key was rejected or stripped. Open Settings to paste the current key.";
+      els.connectActions.hidden = false;
+      setWarning("GPU is reachable, but the session key was rejected (HTTP 401). Open Settings to update your key.");
     } else {
       els.connectOverlay.classList.add("is-error");
       els.connectTitle.textContent = "Could Not Reach Colab GPU";
@@ -2534,7 +2582,10 @@ els.backendForm.addEventListener("submit", async (e) => {
   setModalStatus("Testing connection...");
   try {
     const testHeaders = { ...tunnelBypassHeaders(cleanUrl) };
-    if (cleanKey) testHeaders.Authorization = `Bearer ${cleanKey}`;
+    if (cleanKey) {
+      testHeaders.Authorization = `Bearer ${cleanKey}`;
+      testHeaders["X-API-Key"] = cleanKey;
+    }
     const testResp = await fetch(`${cleanUrl}/health`, { headers: testHeaders, signal: AbortSignal.timeout(8000) });
     if (testResp.status === 401) {
       setModalStatus("Connection rejected (HTTP 401): invalid or expired session key.", true);
@@ -2544,10 +2595,16 @@ els.backendForm.addEventListener("submit", async (e) => {
       setModalStatus(`Connection failed (HTTP ${testResp.status}). Check URL and try again.`, true);
       return;
     }
+    const cfgResp = await fetch(`${cleanUrl}/api/v1/config`, { headers: testHeaders, signal: AbortSignal.timeout(8000) }).catch(() => null);
+    if (cfgResp && cfgResp.status === 401) {
+      setModalStatus("Connection rejected (HTTP 401): invalid or expired session key.", true);
+      return;
+    }
     state.backend.mode = mode;
     state.backend.url = cleanUrl;
     state.backend.key = cleanKey;
     state.backend.remember = remember;
+    state.backend.authError = false;
     persistBackend();
     renderAgentSnippet();
     await checkHealth(true, true);
