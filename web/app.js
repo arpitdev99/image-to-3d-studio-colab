@@ -1,5 +1,5 @@
 // Image to 3D Studio — Created by Arpit (https://github.com/arpitdev99)
-const APP_VERSION = "24";
+const APP_VERSION = "25";
 const QUALITY_PROFILES = {
   Fast:     { mesh_res: 512,  remesh_res: 384, uv_res: 1024, tex_res: 1024, target_faces: 10000,  steps: 8,  shape_steps: 12, bake_normal: true, bake_ao: false, ao_samples: 12, eta: "~35s" },
   Balanced: { mesh_res: 1024, remesh_res: 512, uv_res: 1024, tex_res: 2048, target_faces: 35000,  steps: 12, shape_steps: 16, bake_normal: true, bake_ao: true,  ao_samples: 16, eta: "~75s" },
@@ -49,7 +49,7 @@ const state = {
   origImageFile: null,  // Kept for Undo / Before-After preprocess
   preprocessedFile: null,
   showingOriginal: false,
-  backend: { mode: "colab", url: "", key: "", remember: false, online: false, authError: false },
+  backend: { mode: "colab", url: "", key: "", remember: false, online: false, authError: false, streamMode: "sse" },
   capabilities: null,
   presets: { ...FALLBACK_PRESETS },
   presetModified: false,
@@ -440,7 +440,7 @@ function persistBackend() {
 }
 
 function clearBackend() {
-  state.backend = { mode: "colab", url: "", key: "", remember: false, online: false, authError: false };
+  state.backend = { mode: "colab", url: "", key: "", remember: false, online: false, authError: false, streamMode: "sse" };
   state.capabilities = null;
   state.serverDefaults = null;
   state.usage = null;
@@ -1200,6 +1200,7 @@ async function checkHealth(showInModal = false, syncWorkspace = false) {
     const ms = Math.round(performance.now() - t0);
     state.backend.online = true;
     state.backend.authError = false;
+    state.backend.streamMode = data.streaming_hint === "poll" ? "poll" : "sse";
     const syncRes = await fetchCapabilitiesAndConfig(syncWorkspace);
     if (!syncRes.authOk && syncRes.authStatus === 401) {
       state.backend.authError = true;
@@ -1691,58 +1692,72 @@ async function waitForJobWithSSE(jobId) {
     setStage(`${snap.stage || "Running"}: ${snap.message || "Working..."}${eta}`, p, stepIdx);
   };
 
-  let connectTimer = null;
-  let stallTimer = null;
-  let reader = null;
-  try {
-    connectTimer = setTimeout(() => controller.abort(new DOMException("SSE connect timeout", "TimeoutError")), 15000);
-    const sseResp = await fetch(`${state.backend.url}/api/v1/jobs/${jobId}/events`, {
-      headers: authHeaders({ Accept: "text/event-stream" }, state.backend.url),
-      signal: controller.signal,
-    });
-    clearTimeout(connectTimer);
-    connectTimer = null;
-    if (sseResp.status === 401) {
-      const err = new Error("Session key expired or invalid (HTTP 401). Open Settings to enter a fresh key.");
-      err.status = 401;
-      throw err;
-    }
-    if (sseResp.ok && sseResp.body) {
-      reader = sseResp.body.getReader();
-      const decoder = new TextDecoder();
-      let buf = "";
-      const resetStall = () => {
-        if (stallTimer) clearTimeout(stallTimer);
-        stallTimer = setTimeout(() => controller.abort(new DOMException("SSE stalled", "TimeoutError")), 25000);
-      };
-      while (!state.cancelRequested) {
-        resetStall();
-        const { done, value } = await reader.read();
-        if (done) break;
-        buf += decoder.decode(value, { stream: true });
-        const chunks = buf.split(/\r?\n\r?\n/);
-        buf = chunks.pop() || "";
-        for (const chunk of chunks) {
-          const dataLine = chunk.split(/\r?\n/).find((l) => l.startsWith("data:"));
-          if (!dataLine) continue;
-          try {
-            const payload = JSON.parse(dataLine.slice(5).trim());
-            onSnapshot(payload);
-            if (TERMINAL_STATUSES.has(payload.status)) return payload;
-          } catch { /* ignore keepalive */ }
+  const shouldSkipSse = (() => {
+    if (state.backend.streamMode === "poll") return true;
+    try {
+      const h = new URL(state.backend.url).hostname.toLowerCase();
+      if (h.endsWith(".colab.dev") || h.endsWith(".googleusercontent.com")) return true;
+    } catch (_) {}
+    return false;
+  })();
+
+  if (!shouldSkipSse) {
+    let connectTimer = null;
+    let stallTimer = null;
+    let reader = null;
+    let gotFirstEvent = false;
+    try {
+      connectTimer = setTimeout(() => controller.abort(new DOMException("SSE connect timeout", "TimeoutError")), 8000);
+      const sseResp = await fetch(`${state.backend.url}/api/v1/jobs/${jobId}/events`, {
+        headers: authHeaders({ Accept: "text/event-stream" }, state.backend.url),
+        signal: controller.signal,
+      });
+      clearTimeout(connectTimer);
+      connectTimer = null;
+      if (sseResp.status === 401) {
+        const err = new Error("Session key expired or invalid (HTTP 401). Open Settings to enter a fresh key.");
+        err.status = 401;
+        throw err;
+      }
+      if (sseResp.ok && sseResp.body) {
+        reader = sseResp.body.getReader();
+        const decoder = new TextDecoder();
+        let buf = "";
+        const resetStall = () => {
+          if (stallTimer) clearTimeout(stallTimer);
+          const ms = gotFirstEvent ? 25000 : 6000;
+          stallTimer = setTimeout(() => controller.abort(new DOMException("SSE stalled", "TimeoutError")), ms);
+        };
+        while (!state.cancelRequested) {
+          resetStall();
+          const { done, value } = await reader.read();
+          if (done) break;
+          buf += decoder.decode(value, { stream: true });
+          const chunks = buf.split(/\r?\n\r?\n/);
+          buf = chunks.pop() || "";
+          for (const chunk of chunks) {
+            const dataLine = chunk.split(/\r?\n/).find((l) => l.startsWith("data:"));
+            if (!dataLine) continue;
+            try {
+              const payload = JSON.parse(dataLine.slice(5).trim());
+              gotFirstEvent = true;
+              onSnapshot(payload);
+              if (TERMINAL_STATUSES.has(payload.status)) return payload;
+            } catch { /* ignore keepalive */ }
+          }
         }
       }
+    } catch (err) {
+      if (err?.status === 401) throw err;
+      if (state.cancelRequested) {
+        return { job_id: jobId, status: "cancelled" };
+      }
+    } finally {
+      if (connectTimer) clearTimeout(connectTimer);
+      if (stallTimer) clearTimeout(stallTimer);
+      reader?.cancel?.().catch(() => {});
+      state.sseAbort = null;
     }
-  } catch (err) {
-    if (err?.status === 401) throw err;
-    if (state.cancelRequested) {
-      return { job_id: jobId, status: "cancelled" };
-    }
-  } finally {
-    if (connectTimer) clearTimeout(connectTimer);
-    if (stallTimer) clearTimeout(stallTimer);
-    reader?.cancel?.().catch(() => {});
-    state.sseAbort = null;
   }
 
   const pollCtrl = new AbortController();
